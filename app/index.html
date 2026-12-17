@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><title>Long request chat</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:40px auto}textarea{width:100%}pre{background:#f4f4f4;padding:12px;white-space:pre-wrap}</style>
+</head><body>
+<h2>Long request chat demo</h2>
+<textarea id="msg" rows="3">Explain the Databricks Apps proxy timeout in one sentence.</textarea><br>
+Simulated slow work (s): <input id="delay" type="number" value="90" style="width:70px">
+<select id="mode">
+  <option value="sync">sync (dies at 300s)</option>
+  <option value="stream" selected>Pattern 1: stream + heartbeat</option>
+  <option value="job">Pattern 2: job + poll</option>
+</select>
+<button onclick="send()">Send</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+const log = s => out.textContent += s + '\n';
+
+async function send() {
+  out.textContent = '';
+  const body = JSON.stringify({message: msg.value, delay: +delay.value});
+  const opts = {method: 'POST', headers: {'Content-Type': 'application/json'}, body};
+  const t0 = Date.now(), el = () => Math.round((Date.now() - t0) / 1000) + 's';
+  try {
+    if (mode.value === 'sync') {
+      const r = await fetch('/api/chat/sync', opts);
+      log(`[${el()}] HTTP ${r.status}\n` + await r.text());
+    } else if (mode.value === 'stream') {
+      const r = await fetch('/api/chat/stream', opts);
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, {stream: true});
+        let lines = buf.split('\n'); buf = lines.pop();
+        for (const l of lines) if (l) {
+          const e = JSON.parse(l);
+          log(`[${el()}] ` + (e.type === 'answer' ? e.text : JSON.stringify(e)));
+        }
+      }
+      log(`[${el()}] stream closed`);
+    } else {
+      const {job_id} = await (await fetch('/api/jobs', opts)).json();
+      log(`[${el()}] started job ${job_id}`);
+      for (;;) {
+        await new Promise(r => setTimeout(r, 5000));
+        const j = await (await fetch('/api/jobs/' + job_id)).json();
+        if (j.status === 'RUNNING') { log(`[${el()}] still running`); continue; }
+        log(`[${el()}] ${j.status}\n` + (j.answer || j.error));
+        break;
+      }
+    }
+  } catch (e) { log(`[${el()}] client error: ${e}`); }
+}
+</script>
+</body></html>
