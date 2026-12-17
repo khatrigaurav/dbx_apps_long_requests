@@ -16,7 +16,8 @@ The Databricks Apps proxy ends any single HTTP response about **300 seconds** af
 | `app/index.html` | Small UI to try each mode in the browser |
 | `app/app.yaml`, `app/requirements.txt` | Databricks Apps config |
 | `notebooks/test_long_requests.py` | Databricks notebook (source format) that runs tests A to D against the deployed app |
-| `AGENTS.md` | Handoff for coding agents: facts, measured results, the recommended design for a real app, gotchas |
+| `loadtest/submit_and_poll.py` | Concurrent submit-and-poll load test (needs `httpx`). Works against the demo or an app built per `AGENTS.md` section 4 |
+| `AGENTS.md` | Handoff for coding agents: facts, measured results, the recommended design, step-by-step changes for an existing app and load test, gotchas |
 
 A `delay` parameter simulates slow work before a single LLM call, so you can choose how long each request runs.
 
